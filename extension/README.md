@@ -17,7 +17,9 @@ Rules-based privacy checkpoint: find the current site’s privacy policy, show f
 6. Shows a plain-English summary and a **verbatim excerpt** for each hit (or “Not clearly specified”).
 7. Shows an **Alerts** count (how many categories matched) in the popup and as a **red number on the toolbar badge**.
 8. Optional **background red alerts:** after you allow site access once, c3nsor re-checks when you navigate and updates the red badge without opening the popup.
-9. Suggests what you should do and links to the policy / opt-out page when found; can copy a real privacy contact email (placeholder addresses like `you@domain.com` are ignored).
+9. At a **sign-up form or cookie banner** (background alerts on), shows a small dismissible **alert panel** on the page: how many of the five checkpoints matched and the most relevant ones. It stays quiet on plain and login-only pages, and Dismiss silences it for that site until the browser closes.
+10. Shows an **estimated time-saved counter** in the popup (sites checked × about 2 minutes of reading; an estimate, not a measurement). It stores only a count on the device, never which sites.
+11. Suggests what you should do and links to the policy / opt-out page when found; can copy a real privacy contact email (placeholder addresses like `you@domain.com` are ignored).
 
 ## Sharing with testers
 
@@ -38,7 +40,7 @@ Rules-based privacy checkpoint: find the current site’s privacy policy, show f
 
 That means Chrome’s Load unpacked root is wrong (often the parent of the real folder, or `popup/` instead of the extension root). Remove the extension, unzip again if needed, and Load unpacked on the folder that contains `manifest.json` beside `popup/`, `background/`, `lib/`, and `icons/`.
 
-If automatic discovery fails, paste a policy URL in the popup and click **Analyze**. Suggested policy links also include **Open** so you can read the live page when a site is too script-heavy to extract excerpts.
+If automatic discovery fails, paste a policy URL in the popup and click **Analyze**, or open **Paste the policy text**, paste the policy page's text, and click **Analyze pasted text**. Pasted text is analyzed in the popup's service worker only; nothing is fetched or cached. Suggested policy links also include **Open** so you can read the live page when a site is too script-heavy to extract excerpts.
 
 ## Class demo
 
@@ -54,7 +56,7 @@ See [`STORE.md`](STORE.md) for the publish checklist, permission justifications,
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `activeTab`                            | Access the current tab only when you open the popup. Same-site policy pages are downloaded from inside that tab.                                                        |
 | `scripting`                            | Run the bundled discover script (and the policy download) in that tab.                                                                                                  |
-| `storage`                              | Session cache of analysis results (domain + structured findings only, ~30 minutes).                                                                                     |
+| `storage`                              | Session cache of analysis results (domain + structured findings only, ~30 minutes), plus local display settings and the time-saved count (a number, no sites).          |
 | Optional host access (`http(s)://*/*`) | Not granted at install. When a policy lives on another host (e.g. `policies.google.com`), the popup shows **Allow c3nsor to read …** and Chrome asks for that one host. |
 
 Policy download logic lives in [`lib/policy-access.js`](lib/policy-access.js) and is covered by `scripts/verify-access.mjs` (including a check that the manifest never requests every site at install).
@@ -78,7 +80,7 @@ extension/
   manifest.json
   background/service-worker.js
   content/discover.js
-  lib/          # clean, fetch, rules, summarize, templates, result, cache, messages
+  lib/          # clean, fetch, rules, summarize, templates, result, cache, messages, moment, panel, stats, settings
   popup/        # popup.html/js/css + render.js (safe DOM builders)
   icons/
   scripts/      # verify + build-web (site engine copy, zip) + build-samples
@@ -92,7 +94,8 @@ extension/
 - Manifest V3, ES modules in the service worker.
 - Policy download is capped (~1.5 MB) and timed out (~12s).
 - Refresh forces a new analysis; otherwise the session cache is reused per domain.
-- Discover runs only when you open/analyze via the popup (not on every navigation).
+- Discover runs when you open/analyze via the popup. With background alerts on, it also runs after a page loads; the sign-up/cookie detector (`lib/moment.js`) and panel (`lib/panel.js`) are injected only after a policy matched checkpoints on the tab you are viewing.
+- The popup footer has test toggles (**Show time saved**, **Show sign-up / cookie panel**) and **Reset counter**, used to compare conditions in user-testing sessions.
 
 ## Verify locally (optional)
 
