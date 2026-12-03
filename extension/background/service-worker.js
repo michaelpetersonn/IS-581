@@ -7,6 +7,7 @@ import {
 import { fetchPolicyHtml, FETCH_TIMEOUT_MS, MAX_BYTES } from "../lib/fetch.js";
 import { createPolicyFetcher } from "../lib/policy-access.js";
 import { buildAnalysisResult } from "../lib/result.js";
+import { recordSiteCheck } from "../lib/stats.js";
 import { getCached, setCached, clearCache } from "../lib/cache.js";
 import {
   isTrustedSender,
@@ -86,14 +87,17 @@ async function handleMessage(raw) {
     return { ok: true, enabled: true };
   }
 
-  if (message.type === "ANALYZE_TEXT") {
-    return analyzePastedPolicy(message.text);
+  const result =
+    message.type === "ANALYZE_TEXT"
+      ? await analyzePastedPolicy(message.text)
+      : await analyzeActiveTab({
+          force: message.force,
+          policyUrlOverride: message.policyUrl,
+        });
+  if (result?.ok && result.domain) {
+    await recordSiteCheck(result.domain).catch(() => {});
   }
-
-  return analyzeActiveTab({
-    force: message.force,
-    policyUrlOverride: message.policyUrl,
-  });
+  return result;
 }
 
 /**

@@ -1,4 +1,11 @@
 import { isSameOrigin, originPattern } from "../lib/policy-access.js";
+import { SETTINGS_KEY, getSettings, updateSettings } from "../lib/settings.js";
+import {
+  STATS_KEY,
+  formatTimeSaved,
+  getStats,
+  resetStats,
+} from "../lib/stats.js";
 import {
   buildDisabledAction,
   buildFinding,
@@ -23,6 +30,8 @@ const actionsEl = document.getElementById("actions");
 const policyInput = document.getElementById("policy-url");
 const pasteDetails = document.getElementById("paste-details");
 const policyText = document.getElementById("policy-text");
+const timeSavedEl = document.getElementById("time-saved");
+const showTimeSavedInput = document.getElementById("show-time-saved");
 const backgroundBanner = document.getElementById("background-banner");
 const backgroundOn = document.getElementById("background-on");
 const enableBackgroundBtn = document.getElementById("enable-background-btn");
@@ -74,9 +83,35 @@ document
 
 enableBackgroundBtn?.addEventListener("click", enableBackgroundAlerts);
 
+showTimeSavedInput.addEventListener("change", async () => {
+  await updateSettings({ showTimeSaved: showTimeSavedInput.checked });
+  await renderTimeSaved();
+});
+
+document
+  .getElementById("reset-stats-btn")
+  .addEventListener("click", async () => {
+    await resetStats();
+    await renderTimeSaved();
+  });
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && (changes[STATS_KEY] || changes[SETTINGS_KEY])) {
+    renderTimeSaved();
+  }
+});
+
+async function renderTimeSaved() {
+  const [settings, stats] = await Promise.all([getSettings(), getStats()]);
+  showTimeSavedInput.checked = settings.showTimeSaved;
+  timeSavedEl.classList.toggle("hidden", !settings.showTimeSaved);
+  timeSavedEl.textContent = formatTimeSaved(stats.sitesChecked);
+}
+
 start();
 
 async function start() {
+  renderTimeSaved().catch(() => {});
   const [tab] = await chrome.tabs
     .query({ active: true, currentWindow: true })
     .catch(() => []);

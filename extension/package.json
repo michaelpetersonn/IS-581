@@ -4,7 +4,7 @@
   "type": "module",
   "version": "0.1.4",
   "scripts": {
-    "verify": "node scripts/verify-rules.mjs && node --test scripts/verify-web.mjs scripts/verify-access.mjs scripts/verify-messages.mjs scripts/verify-popup-render.mjs scripts/verify-paste.mjs scripts/verify-security.mjs",
+    "verify": "node scripts/verify-rules.mjs && node --test scripts/verify-web.mjs scripts/verify-access.mjs scripts/verify-messages.mjs scripts/verify-popup-render.mjs scripts/verify-paste.mjs scripts/verify-stats.mjs scripts/verify-security.mjs",
     "pack": "node scripts/pack.mjs",
     "build:web": "node scripts/build-web.mjs",
     "samples": "node scripts/build-samples.mjs"

@@ -119,3 +119,29 @@ test("pasted text that is not a policy is rejected with a clear message", async 
   );
   await expect(popup.locator("#findings")).toBeHidden();
 });
+
+test("the time-saved counter grows with each site and can be hidden", async ({
+  context,
+  openPopup,
+}) => {
+  const page = await context.newPage();
+  await page.goto("/fixtures/shop/");
+  const popup = await openPopup(page);
+
+  await expect(popup.locator("#time-saved")).toBeVisible();
+  await expect(popup.locator("#status")).toHaveText(
+    "Rules matched language in this policy",
+    { timeout: 15_000 },
+  );
+  await expect(popup.locator("#time-saved")).toContainText(
+    "About 2 min of reading saved across 1 site (estimate)",
+  );
+
+  await popup.locator("#show-time-saved").uncheck();
+  await expect(popup.locator("#time-saved")).toBeHidden();
+  await popup.locator("#show-time-saved").check();
+  await expect(popup.locator("#time-saved")).toBeVisible();
+
+  await popup.locator("#reset-stats-btn").click();
+  await expect(popup.locator("#time-saved")).toContainText("Check a site");
+});
