@@ -21,7 +21,11 @@ const repoRoot = join(fileURLToPath(import.meta.url), "..", "..", "..", "..");
 export const TEST_HOST_PATTERN = "http://127.0.0.1/*";
 const DEBUG_PORT = 9333;
 
-function prepareExtensionCopy() {
+/**
+ * @param {{ backgroundAccess: boolean }} options backgroundAccess stands in for the user clicking
+ * "Turn on red alerts", which grants every http(s) site so tabs are checked as they load.
+ */
+function prepareExtensionCopy({ backgroundAccess }) {
   const dir = mkdtempSync(join(tmpdir(), "c3nsor-ext-"));
   cpSync(join(repoRoot, "extension"), dir, {
     recursive: true,
@@ -29,15 +33,17 @@ function prepareExtensionCopy() {
   });
   const manifestPath = join(dir, "manifest.json");
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-  manifest.host_permissions = [TEST_HOST_PATTERN];
+  manifest.host_permissions = backgroundAccess
+    ? [TEST_HOST_PATTERN, "http://*/*", "https://*/*"]
+    : [TEST_HOST_PATTERN];
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
   return dir;
 }
 
 export const test = base.extend({
-  // eslint-disable-next-line no-empty-pattern
-  context: async ({}, use) => {
-    const extensionDir = prepareExtensionCopy();
+  backgroundAccess: [false, { option: true }],
+  context: async ({ backgroundAccess }, use) => {
+    const extensionDir = prepareExtensionCopy({ backgroundAccess });
     const context = await chromium.launchPersistentContext("", {
       channel: "chromium",
       args: [
@@ -46,6 +52,11 @@ export const test = base.extend({
         `--remote-debugging-port=${DEBUG_PORT}`,
       ],
     });
+    // The panel tests load a page right away; events fired before the worker finishes starting are lost.
+    const [worker] = context.serviceWorkers().length
+      ? context.serviceWorkers()
+      : [await context.waitForEvent("serviceworker")];
+    await worker.evaluate(() => chrome.runtime.id);
     await use(context);
     await context.close();
     rmSync(extensionDir, { recursive: true, force: true });

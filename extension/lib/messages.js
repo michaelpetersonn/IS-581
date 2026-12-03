@@ -33,6 +33,24 @@ export function isTrustedSender(sender, extensionId, extensionOrigin) {
 }
 
 /**
+ * The alert panel's Dismiss button runs in a web page, so it is the one message accepted from a
+ * content script. It carries no data: the host comes from Chrome's own sender.tab, not the payload.
+ * @param {unknown} message
+ * @param {{ id?: string, tab?: { url?: string } }|undefined} sender
+ * @param {string} extensionId chrome.runtime.id
+ * @returns {string|null} the dismissed page's hostname, or null when this is not a valid dismissal
+ */
+export function panelDismissalHost(message, sender, extensionId) {
+  if (!message || typeof message !== "object") return null;
+  if (/** @type {{ type?: unknown }} */ (message).type !== "PANEL_DISMISSED") {
+    return null;
+  }
+  if (!sender || !extensionId || sender.id !== extensionId) return null;
+  const url = safeHttpUrl(sender.tab?.url);
+  return url ? new URL(url).hostname : null;
+}
+
+/**
  * @param {unknown} value
  * @returns {string|null} normalized http(s) URL, or null
  */

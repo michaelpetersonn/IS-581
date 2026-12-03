@@ -32,6 +32,7 @@ const pasteDetails = document.getElementById("paste-details");
 const policyText = document.getElementById("policy-text");
 const timeSavedEl = document.getElementById("time-saved");
 const showTimeSavedInput = document.getElementById("show-time-saved");
+const showPanelInput = document.getElementById("show-panel");
 const backgroundBanner = document.getElementById("background-banner");
 const backgroundOn = document.getElementById("background-on");
 const enableBackgroundBtn = document.getElementById("enable-background-btn");
@@ -88,6 +89,10 @@ showTimeSavedInput.addEventListener("change", async () => {
   await renderTimeSaved();
 });
 
+showPanelInput.addEventListener("change", () =>
+  updateSettings({ showPanel: showPanelInput.checked }),
+);
+
 document
   .getElementById("reset-stats-btn")
   .addEventListener("click", async () => {
@@ -104,6 +109,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 async function renderTimeSaved() {
   const [settings, stats] = await Promise.all([getSettings(), getStats()]);
   showTimeSavedInput.checked = settings.showTimeSaved;
+  showPanelInput.checked = settings.showPanel;
   timeSavedEl.classList.toggle("hidden", !settings.showTimeSaved);
   timeSavedEl.textContent = formatTimeSaved(stats.sitesChecked);
 }

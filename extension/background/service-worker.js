@@ -9,8 +9,16 @@ import { createPolicyFetcher } from "../lib/policy-access.js";
 import { buildAnalysisResult } from "../lib/result.js";
 import { recordSiteCheck } from "../lib/stats.js";
 import { getCached, setCached, clearCache } from "../lib/cache.js";
+import { getSettings } from "../lib/settings.js";
+import {
+  classifyMoment,
+  collectMomentSignals,
+  pickHighlights,
+} from "../lib/moment.js";
+import { showAlertPanel } from "../lib/panel.js";
 import {
   isTrustedSender,
+  panelDismissalHost,
   sanitizeDiscovery,
   validateMessage,
 } from "../lib/messages.js";
@@ -26,6 +34,13 @@ const scanTimers = new Map();
 const inflightScans = new Set();
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  const dismissedHost = panelDismissalHost(message, sender, chrome.runtime.id);
+  if (dismissedHost) {
+    rememberDismissedHost(dismissedHost)
+      .catch(() => {})
+      .finally(() => sendResponse({ ok: true }));
+    return true;
+  }
   if (!isTrustedSender(sender, chrome.runtime.id, chrome.runtime.getURL(""))) {
     return false;
   }
@@ -154,12 +169,78 @@ async function runBackgroundScan(tabId) {
 
   inflightScans.add(tabId);
   try {
-    await analyzeTab(tab, { force: false, quiet: true });
+    const result = await analyzeTab(tab, { force: false, quiet: true });
+    if (result?.ok && result.alertCount > 0) {
+      await maybeShowPanel(tab, result).catch(() => {});
+    }
   } catch {
     await clearAlertBadge(tabId).catch(() => {});
   } finally {
     inflightScans.delete(tabId);
   }
+}
+
+const DISMISSED_KEY = "c3nsor_panel_dismissed_v1";
+const MAX_DISMISSED = 100;
+/** Cookie banners often appear after the load event, so look once more before giving up. */
+const MOMENT_RETRY_MS = 1800;
+
+/** @param {string} host */
+async function rememberDismissedHost(host) {
+  const data = await chrome.storage.session.get(DISMISSED_KEY);
+  const hosts = Array.isArray(data[DISMISSED_KEY]) ? data[DISMISSED_KEY] : [];
+  if (hosts.includes(host)) return;
+  await chrome.storage.session.set({
+    [DISMISSED_KEY]: [...hosts, host].slice(-MAX_DISMISSED),
+  });
+}
+
+/** @param {string} host */
+async function wasPanelDismissed(host) {
+  const data = await chrome.storage.session.get(DISMISSED_KEY);
+  return (
+    Array.isArray(data[DISMISSED_KEY]) && data[DISMISSED_KEY].includes(host)
+  );
+}
+
+/** @param {number} tabId */
+async function detectMoment(tabId) {
+  const [injected] = await chrome.scripting.executeScript({
+    target: { tabId },
+    func: collectMomentSignals,
+  });
+  return classifyMoment(injected?.result);
+}
+
+/**
+ * Show the sign-up / cookie-consent panel when the person is at a decision point on a site whose
+ * policy matched checkpoints. Only on the tab they are looking at, never on sites they dismissed.
+ * @param {chrome.tabs.Tab} tab
+ * @param {{ alertCount: number, findings?: object }} result
+ */
+async function maybeShowPanel(tab, result) {
+  if (!tab.active || !isHttpUrl(tab.url)) return;
+  if (!(await getSettings()).showPanel) return;
+  if (await wasPanelDismissed(new URL(tab.url).hostname)) return;
+
+  let moment = await detectMoment(tab.id);
+  if (!moment) {
+    await new Promise((resolve) => setTimeout(resolve, MOMENT_RETRY_MS));
+    moment = await detectMoment(tab.id);
+  }
+  if (!moment) return;
+
+  await chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    func: showAlertPanel,
+    args: [
+      {
+        moment,
+        count: result.alertCount,
+        highlights: pickHighlights(result.findings),
+      },
+    ],
+  });
 }
 
 async function hasBackgroundAccess() {
