@@ -21,6 +21,8 @@ const guidanceEl = document.getElementById("guidance");
 const actLabelEl = document.getElementById("act-label");
 const actionsEl = document.getElementById("actions");
 const policyInput = document.getElementById("policy-url");
+const pasteDetails = document.getElementById("paste-details");
+const policyText = document.getElementById("policy-text");
 const backgroundBanner = document.getElementById("background-banner");
 const backgroundOn = document.getElementById("background-on");
 const enableBackgroundBtn = document.getElementById("enable-background-btn");
@@ -49,6 +51,16 @@ document.getElementById("analyze-url-btn").addEventListener("click", () => {
     return;
   }
   analyzeUrl(url);
+});
+
+document.getElementById("analyze-text-btn").addEventListener("click", () => {
+  const text = policyText.value.trim();
+  if (!text) {
+    showError("Paste the privacy policy text first.");
+    pasteDetails.open = true;
+    return;
+  }
+  runAnalyze({ text });
 });
 
 document
@@ -168,16 +180,20 @@ async function takePendingPolicyUrl() {
 }
 
 /**
- * @param {{ force?: boolean, policyUrl?: string }} opts
+ * @param {{ force?: boolean, policyUrl?: string, text?: string }} opts
  */
 async function runAnalyze(opts) {
   showLoading();
   try {
-    const result = await chrome.runtime.sendMessage({
-      type: "ANALYZE_TAB",
-      force: Boolean(opts.force),
-      policyUrl: opts.policyUrl || null,
-    });
+    const message =
+      typeof opts.text === "string"
+        ? { type: "ANALYZE_TEXT", text: opts.text }
+        : {
+            type: "ANALYZE_TAB",
+            force: Boolean(opts.force),
+            policyUrl: opts.policyUrl || null,
+          };
+    const result = await chrome.runtime.sendMessage(message);
     if (!result?.ok) {
       showError(result?.error || "Analysis failed.", result);
       return;
@@ -204,6 +220,7 @@ function showLoading() {
 function showError(message, detail) {
   statusEl.textContent = message;
   statusEl.className = "ext-kicker status error";
+  pasteDetails.open = true;
   findingsEl.classList.add("hidden");
   guidanceEl.classList.add("hidden");
   actLabelEl.classList.add("hidden");
@@ -323,9 +340,14 @@ function renderAlternatives(candidates, detail) {
 
 function renderResult(result) {
   statusEl.className = "ext-kicker status";
-  statusEl.textContent = result.fromCache
-    ? "Cached rules match for this site (session)"
-    : "Rules matched language in this policy";
+  if (result.pasted) {
+    statusEl.textContent = "Rules matched language in your pasted text";
+  } else {
+    statusEl.textContent = result.fromCache
+      ? "Cached rules match for this site (session)"
+      : "Rules matched language in this policy";
+  }
+  pasteDetails.open = false;
 
   alternativesEl.classList.add("hidden");
   alternativesEl.replaceChildren();

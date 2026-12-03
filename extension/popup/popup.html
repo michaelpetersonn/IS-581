@@ -61,6 +61,22 @@
         </div>
       </section>
 
+      <details id="paste-details" class="paste">
+        <summary>Policy not found? Paste the policy text</summary>
+        <p class="paste-hint">
+          Open the site’s privacy policy, select all, copy, and paste it here.
+          The text stays on your device.
+        </p>
+        <label for="policy-text" class="sr-only">Privacy policy text</label>
+        <textarea
+          id="policy-text"
+          rows="5"
+          placeholder="Paste the whole privacy policy page here…"
+          autocomplete="off"
+        ></textarea>
+        <button type="button" id="analyze-text-btn">Analyze pasted text</button>
+      </details>
+
       <footer class="foot">
         <button type="button" class="linkish" id="clear-cache-btn">
           Clear cache

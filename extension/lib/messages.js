@@ -7,9 +7,11 @@ export const MAX_URL_LENGTH = 2048;
 export const MAX_LINK_TEXT = 120;
 export const MAX_CANDIDATES = 12;
 export const MAX_PAGE_LINKS = 40;
+export const MAX_PASTE_CHARS = 300_000;
 
 const MESSAGE_TYPES = new Set([
   "ANALYZE_TAB",
+  "ANALYZE_TEXT",
   "CLEAR_CACHE",
   "GET_BACKGROUND_STATUS",
   "BACKGROUND_READY",
@@ -62,6 +64,20 @@ export function validateMessage(message) {
   if (type === "CLEAR_CACHE") return { ok: true, message: { type } };
   if (type === "GET_BACKGROUND_STATUS") return { ok: true, message: { type } };
   if (type === "BACKGROUND_READY") return { ok: true, message: { type } };
+
+  if (type === "ANALYZE_TEXT") {
+    const { text } = /** @type {{ text?: unknown }} */ (message);
+    if (typeof text !== "string" || !text.trim()) {
+      return { ok: false, error: "Paste the privacy policy text first." };
+    }
+    if (text.length > MAX_PASTE_CHARS) {
+      return {
+        ok: false,
+        error: "That text is too long. Paste just the privacy policy.",
+      };
+    }
+    return { ok: true, message: { type, text } };
+  }
 
   const { force, policyUrl } =
     /** @type {{ force?: unknown, policyUrl?: unknown }} */ (message);

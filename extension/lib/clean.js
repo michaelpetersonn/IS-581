@@ -3,6 +3,28 @@
 const MAX_TEXT_CHARS = 200_000;
 
 /**
+ * @param {string} text
+ * @returns {boolean}
+ */
+export function looksLikeHtml(text) {
+  return /<(html|body|p|div|h[1-6]|section|article|main)\b/i.test(
+    String(text || ""),
+  );
+}
+
+/**
+ * Plain text from text a person pasted: HTML is stripped, plain text is only tidied.
+ * @param {string} raw
+ * @returns {string}
+ */
+export function pastedToPlainText(raw) {
+  const input = String(raw || "");
+  return looksLikeHtml(input)
+    ? htmlToPlainText(input)
+    : input.replace(/\r/g, "").trim();
+}
+
+/**
  * @param {string} html
  * @returns {string}
  */

@@ -1,5 +1,6 @@
 import {
   htmlToPlainText,
+  pastedToPlainText,
   looksLikePrivacyPolicy,
   looksAnalyzablePolicy,
 } from "../lib/clean.js";
@@ -85,10 +86,40 @@ async function handleMessage(raw) {
     return { ok: true, enabled: true };
   }
 
+  if (message.type === "ANALYZE_TEXT") {
+    return analyzePastedPolicy(message.text);
+  }
+
   return analyzeActiveTab({
     force: message.force,
     policyUrlOverride: message.policyUrl,
   });
+}
+
+/**
+ * Analyze policy text the user pasted when discovery could not find the policy.
+ * Nothing is fetched and the result is not cached under the site.
+ * @param {string} raw
+ */
+async function analyzePastedPolicy(raw) {
+  const tab = await getActiveTab();
+  let domain = "Pasted policy";
+  if (isHttpUrl(tab?.url)) domain = new URL(tab.url).hostname;
+  const text = pastedToPlainText(raw);
+  if (!looksAnalyzablePolicy(text)) {
+    return {
+      ok: false,
+      error:
+        "That doesn’t look like a privacy policy yet. Paste the full policy text (at least a few paragraphs).",
+    };
+  }
+  const result = buildAnalysisResult(text, {
+    domain,
+    policyUrl: null,
+    pageUrl: tab?.url || null,
+  });
+  if (tab?.id) await setAlertBadge(tab.id, result.alertCount);
+  return { ok: true, fromCache: false, pasted: true, ...result };
 }
 
 function scheduleBackgroundScan(tabId, url) {
