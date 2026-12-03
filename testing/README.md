@@ -7,7 +7,7 @@
 **How testers use it:**
 
 - **Try it page (primary, every tester):** https://michael-peterson.com/IS-581/try.html. Testers type any website and get the result. There's nothing to install, it works on a phone or laptop, and it's easy to run over a video call.
-- **Chrome extension (optional track):** for testers on Chrome on a laptop or desktop who are willing to install version 0.1.1 from the zip (or from the Chrome Web Store once the unlisted listing is approved). It covers what only the extension shows: the badge, finding the policy for the page you're on, the Allow prompt, and the unprompted sign-up observation for the automatic-alert hypothesis.
+- **Chrome extension (optional track):** for testers on Chrome on a laptop or desktop who are willing to install the current version from the zip (or from the Chrome Web Store once the unlisted listing is approved). It covers what only the extension shows: the badge, finding the policy for the page you're on, the Allow prompt, and the unprompted sign-up observation for the automatic-alert hypothesis.
 
 **Privacy rule:** c3nsor has no telemetry, and testing must not add any. All metrics come from moderated sessions and a short survey.
 
@@ -47,6 +47,7 @@
 - [`session-script.md`](session-script.md): moderator script for the Try it track and the optional extension track, answer key, note-taking grid.
 - [`survey.md`](survey.md): post-session survey questions for Google Forms.
 - [`results-log.csv`](results-log.csv): one row per session, with `session_type` (moderated or unmoderated) and `track` (try_page, or extension for testers who also did the extension track).
+- [`VL3_SESSION_SCRIPT.md`](VL3_SESSION_SCRIPT.md) and [`VL3_RUNBOOK.md`](VL3_RUNBOOK.md): the 15-minute VL3 session (alert panel, time-saved counter, paste fallback) and the plan for recruiting, choosing sites, and writing up. The report template is [`../docs/VALIDATED_LEARNING_3.md`](../docs/VALIDATED_LEARNING_3.md).
 - [`learnings-and-tweaks.md`](learnings-and-tweaks.md): the final report template, including the automatic-alert hypothesis (not built).
 
 This repo is public. Use tester IDs (T1, T2, ...) everywhere, and keep names, emails, and recordings out of it.
