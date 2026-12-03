@@ -23,6 +23,8 @@
 
       <p id="status" class="ext-kicker status" aria-live="polite">Loading…</p>
 
+      <p id="time-saved" class="time-saved hidden" aria-live="polite"></p>
+
       <section id="background-banner" class="background-banner hidden">
         <p>
           Turn on red toolbar alerts so c3nsor checks the site while you browse.
@@ -61,7 +63,34 @@
         </div>
       </section>
 
+      <details id="paste-details" class="paste">
+        <summary>Policy not found? Paste the policy text</summary>
+        <p class="paste-hint">
+          Open the site’s privacy policy, select all, copy, and paste it here.
+          The text stays on your device.
+        </p>
+        <label for="policy-text" class="sr-only">Privacy policy text</label>
+        <textarea
+          id="policy-text"
+          rows="5"
+          placeholder="Paste the whole privacy policy page here…"
+          autocomplete="off"
+        ></textarea>
+        <button type="button" id="analyze-text-btn">Analyze pasted text</button>
+      </details>
+
       <footer class="foot">
+        <label class="toggle">
+          <input type="checkbox" id="show-time-saved" checked />
+          Show time saved
+        </label>
+        <label class="toggle">
+          <input type="checkbox" id="show-panel" checked />
+          Show sign-up / cookie panel
+        </label>
+        <button type="button" class="linkish" id="reset-stats-btn">
+          Reset counter
+        </button>
         <button type="button" class="linkish" id="clear-cache-btn">
           Clear cache
         </button>

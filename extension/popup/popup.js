@@ -1,4 +1,11 @@
 import { isSameOrigin, originPattern } from "../lib/policy-access.js";
+import { SETTINGS_KEY, getSettings, updateSettings } from "../lib/settings.js";
+import {
+  STATS_KEY,
+  formatTimeSaved,
+  getStats,
+  resetStats,
+} from "../lib/stats.js";
 import {
   buildDisabledAction,
   buildFinding,
@@ -21,6 +28,11 @@ const guidanceEl = document.getElementById("guidance");
 const actLabelEl = document.getElementById("act-label");
 const actionsEl = document.getElementById("actions");
 const policyInput = document.getElementById("policy-url");
+const pasteDetails = document.getElementById("paste-details");
+const policyText = document.getElementById("policy-text");
+const timeSavedEl = document.getElementById("time-saved");
+const showTimeSavedInput = document.getElementById("show-time-saved");
+const showPanelInput = document.getElementById("show-panel");
 const backgroundBanner = document.getElementById("background-banner");
 const backgroundOn = document.getElementById("background-on");
 const enableBackgroundBtn = document.getElementById("enable-background-btn");
@@ -51,6 +63,16 @@ document.getElementById("analyze-url-btn").addEventListener("click", () => {
   analyzeUrl(url);
 });
 
+document.getElementById("analyze-text-btn").addEventListener("click", () => {
+  const text = policyText.value.trim();
+  if (!text) {
+    showError("Paste the privacy policy text first.");
+    pasteDetails.open = true;
+    return;
+  }
+  runAnalyze({ text });
+});
+
 document
   .getElementById("clear-cache-btn")
   .addEventListener("click", async () => {
@@ -62,9 +84,40 @@ document
 
 enableBackgroundBtn?.addEventListener("click", enableBackgroundAlerts);
 
+showTimeSavedInput.addEventListener("change", async () => {
+  await updateSettings({ showTimeSaved: showTimeSavedInput.checked });
+  await renderTimeSaved();
+});
+
+showPanelInput.addEventListener("change", () =>
+  updateSettings({ showPanel: showPanelInput.checked }),
+);
+
+document
+  .getElementById("reset-stats-btn")
+  .addEventListener("click", async () => {
+    await resetStats();
+    await renderTimeSaved();
+  });
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && (changes[STATS_KEY] || changes[SETTINGS_KEY])) {
+    renderTimeSaved();
+  }
+});
+
+async function renderTimeSaved() {
+  const [settings, stats] = await Promise.all([getSettings(), getStats()]);
+  showTimeSavedInput.checked = settings.showTimeSaved;
+  showPanelInput.checked = settings.showPanel;
+  timeSavedEl.classList.toggle("hidden", !settings.showTimeSaved);
+  timeSavedEl.textContent = formatTimeSaved(stats.sitesChecked);
+}
+
 start();
 
 async function start() {
+  renderTimeSaved().catch(() => {});
   const [tab] = await chrome.tabs
     .query({ active: true, currentWindow: true })
     .catch(() => []);
@@ -168,16 +221,20 @@ async function takePendingPolicyUrl() {
 }
 
 /**
- * @param {{ force?: boolean, policyUrl?: string }} opts
+ * @param {{ force?: boolean, policyUrl?: string, text?: string }} opts
  */
 async function runAnalyze(opts) {
   showLoading();
   try {
-    const result = await chrome.runtime.sendMessage({
-      type: "ANALYZE_TAB",
-      force: Boolean(opts.force),
-      policyUrl: opts.policyUrl || null,
-    });
+    const message =
+      typeof opts.text === "string"
+        ? { type: "ANALYZE_TEXT", text: opts.text }
+        : {
+            type: "ANALYZE_TAB",
+            force: Boolean(opts.force),
+            policyUrl: opts.policyUrl || null,
+          };
+    const result = await chrome.runtime.sendMessage(message);
     if (!result?.ok) {
       showError(result?.error || "Analysis failed.", result);
       return;
@@ -204,6 +261,7 @@ function showLoading() {
 function showError(message, detail) {
   statusEl.textContent = message;
   statusEl.className = "ext-kicker status error";
+  pasteDetails.open = true;
   findingsEl.classList.add("hidden");
   guidanceEl.classList.add("hidden");
   actLabelEl.classList.add("hidden");
@@ -323,9 +381,14 @@ function renderAlternatives(candidates, detail) {
 
 function renderResult(result) {
   statusEl.className = "ext-kicker status";
-  statusEl.textContent = result.fromCache
-    ? "Cached rules match for this site (session)"
-    : "Rules matched language in this policy";
+  if (result.pasted) {
+    statusEl.textContent = "Rules matched language in your pasted text";
+  } else {
+    statusEl.textContent = result.fromCache
+      ? "Cached rules match for this site (session)"
+      : "Rules matched language in this policy";
+  }
+  pasteDetails.open = false;
 
   alternativesEl.classList.add("hidden");
   alternativesEl.replaceChildren();

@@ -12,7 +12,7 @@ c3nsor is a Chrome extension and website that reads a site's privacy policy and 
 ## Commands
 
 - `npm run ci`: lint, format check, unit tests, dependency audit, and Playwright browser tests. Run before every commit.
-- `npm test`: extension rules check plus 42 extension, 19 proxy, and 10 script unit tests.
+- `npm test`: extension rules check plus 66 extension, 19 proxy, and 10 script unit tests.
 - `npm run test:e2e`: Playwright tests for the Try it page and the extension popup (`tests/e2e/`); fixtures live in `tests/e2e/fixtures/`.
 - `npm run lint` / `npm run format`.
 - `npm run serve`: serve `docs/` and test fixtures at http://localhost:8765.

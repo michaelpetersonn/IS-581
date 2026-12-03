@@ -7,9 +7,11 @@ export const MAX_URL_LENGTH = 2048;
 export const MAX_LINK_TEXT = 120;
 export const MAX_CANDIDATES = 12;
 export const MAX_PAGE_LINKS = 40;
+export const MAX_PASTE_CHARS = 300_000;
 
 const MESSAGE_TYPES = new Set([
   "ANALYZE_TAB",
+  "ANALYZE_TEXT",
   "CLEAR_CACHE",
   "GET_BACKGROUND_STATUS",
   "BACKGROUND_READY",
@@ -28,6 +30,24 @@ export function isTrustedSender(sender, extensionId, extensionOrigin) {
     Boolean(extensionOrigin) &&
     sender.url.startsWith(extensionOrigin)
   );
+}
+
+/**
+ * The alert panel's Dismiss button runs in a web page, so it is the one message accepted from a
+ * content script. It carries no data: the host comes from Chrome's own sender.tab, not the payload.
+ * @param {unknown} message
+ * @param {{ id?: string, tab?: { url?: string } }|undefined} sender
+ * @param {string} extensionId chrome.runtime.id
+ * @returns {string|null} the dismissed page's hostname, or null when this is not a valid dismissal
+ */
+export function panelDismissalHost(message, sender, extensionId) {
+  if (!message || typeof message !== "object") return null;
+  if (/** @type {{ type?: unknown }} */ (message).type !== "PANEL_DISMISSED") {
+    return null;
+  }
+  if (!sender || !extensionId || sender.id !== extensionId) return null;
+  const url = safeHttpUrl(sender.tab?.url);
+  return url ? new URL(url).hostname : null;
 }
 
 /**
@@ -62,6 +82,20 @@ export function validateMessage(message) {
   if (type === "CLEAR_CACHE") return { ok: true, message: { type } };
   if (type === "GET_BACKGROUND_STATUS") return { ok: true, message: { type } };
   if (type === "BACKGROUND_READY") return { ok: true, message: { type } };
+
+  if (type === "ANALYZE_TEXT") {
+    const { text } = /** @type {{ text?: unknown }} */ (message);
+    if (typeof text !== "string" || !text.trim()) {
+      return { ok: false, error: "Paste the privacy policy text first." };
+    }
+    if (text.length > MAX_PASTE_CHARS) {
+      return {
+        ok: false,
+        error: "That text is too long. Paste just the privacy policy.",
+      };
+    }
+    return { ok: true, message: { type, text } };
+  }
 
   const { force, policyUrl } =
     /** @type {{ force?: unknown, policyUrl?: unknown }} */ (message);

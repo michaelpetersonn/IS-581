@@ -8,6 +8,7 @@ import { test } from "node:test";
 import {
   MAX_CANDIDATES,
   MAX_LINK_TEXT,
+  MAX_PASTE_CHARS,
   MAX_URL_LENGTH,
   isTrustedSender,
   safeHttpUrl,
@@ -195,4 +196,34 @@ test("service worker checks the sender and validates every message", () => {
   assert.match(src, /validateMessage\(raw\)/);
   assert.match(src, /sanitizeDiscovery\(injected\[0\]\.result/);
   assert.doesNotMatch(src, /onMessageExternal|onConnectExternal/);
+});
+
+test("validateMessage accepts pasted policy text and keeps only text", () => {
+  assert.deepEqual(
+    validateMessage({ type: "ANALYZE_TEXT", text: "We collect data.", x: 1 }),
+    { ok: true, message: { type: "ANALYZE_TEXT", text: "We collect data." } },
+  );
+});
+
+test("validateMessage rejects empty, non-string, and oversized pasted text", () => {
+  for (const text of [undefined, null, "", "   \n", 42, ["a"], { a: 1 }]) {
+    assert.equal(
+      validateMessage({ type: "ANALYZE_TEXT", text }).ok,
+      false,
+      String(text),
+    );
+  }
+  const tooLong = validateMessage({
+    type: "ANALYZE_TEXT",
+    text: "a".repeat(MAX_PASTE_CHARS + 1),
+  });
+  assert.equal(tooLong.ok, false);
+  assert.match(tooLong.error, /too long/);
+  assert.equal(
+    validateMessage({
+      type: "ANALYZE_TEXT",
+      text: "a".repeat(MAX_PASTE_CHARS),
+    }).ok,
+    true,
+  );
 });
